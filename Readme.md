@@ -1,4 +1,4 @@
-# Venture Round Dilution Lab (PoC 72)
+# POC #72 – Venture Round Dilution Lab – Abse
 
 **Real Rails System Initialization: Capital Formation Simulator**
 
@@ -11,7 +11,8 @@ A high-performance, real-time intelligence dashboard designed to model venture c
 This project strictly adheres to the **Real Rails Master Manifesto**, featuring:
 - **Obsidian Dark UI:** Native `#030712` background with `#0B1117` glassmorphic surfaces.
 - **70/30 Split Layout:** 70% Interactive Visualization Main Stage / 30% Intelligence Control Sidebar.
-- **Data Fallback Architecture:** Engineered to seamlessly fall back to local mock arrays if the primary calculation engine disconnects.
+- **Data Enforcement (No Hardcoding):** Frontend state initialization is blank. All ledger arrays are strictly populated via FastAPI endpoints to ensure zero hardcoded assumptions.
+- **Governance Context:** Includes the mandatory "Who Controls the Rail" protocol panel mapping regulatory structures.
 
 ### Tech Stack
 - **Frontend Engine:** Next.js (App Router), React, TypeScript
@@ -21,19 +22,16 @@ This project strictly adheres to the **Real Rails Master Manifesto**, featuring:
 
 ## ⚡ Core Features
 
-- **Dynamic Scenario Controls:** Real-time adjustments for Series A Investment, Pre-Money Valuation, SAFE inputs, and Option Pool reserves.
+- **Dynamic Scenario Controls:** Real-time adjustments for Series A Investment, Pre-Money Valuation, SAFE inputs, and Option Pool reserves, equipped with contextual tooltips.
 - **Pre-Money SAFE Conversions:** Mathematical conversion logic layering uncapped and capped SAFE notes against priced equity rounds.
 - **Share-Class Compare Matrix:** Visual representation of fully diluted retention across Founders, SAFEs, Series A, and Option Pools.
-- **SEC EDGAR Mock Ledger:** Real-time visualization of Form D Disclosed Capital Inflows for industry benchmarking.
-- **Data Extraction:** 1-click export rails for Data Manifests (`.csv`) and Simulation Assumptions (`.json`).
+- **SEC EDGAR Ledger Stream:** Real-time array fetching of Form D Disclosed Capital Inflows for industry benchmarking.
 
 ## 🚀 Local Development Setup
 
-### 1. The Frontend (Next.js)
-Ensure you have Node.js installed. Navigate to the project root:
+### 1. The Calculation Engine (FastAPI)
+Ensure you have Python installed. Navigate to the backend directory:
 ```bash
-# Install dependencies
-npm install
-
-# Start the development server
-npm run dev
+cd backend
+pip install -r requirements.txt
+uvicorn main:app --reload

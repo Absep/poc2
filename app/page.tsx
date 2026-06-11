@@ -27,16 +27,13 @@ export default function VentureDilutionLab() {
     safePct: "0.00",
     investorPct: "0.00",
     poolPct: "0.00",
-    insightMetrics: { varianceFromRegionalAverage: "+0.00%", status: "OPTIMAL" },
+    insightMetrics: { varianceFromRegionalAverage: "+0.00%", status: "PENDING" },
     raw: { founderPct: 0, safePct: 0, investorPct: 0, poolPct: 0, founderShares: 0, safeSharesIssued: 0, newInvestorShares: 0, finalOptionPoolTotal: 0 }
   });
   
-  const [registryEntries, setRegistryEntries] = useState<any[]>([
-    { id: "SEC-F-0982", sector: "SaaS / AI Enterprise (Form D)", volume: 12500000, take_rate: 18.5, status: "Active" },
-    { id: "SEC-F-4412", sector: "Fintech Infrastructure (Form D)", volume: 5000000, take_rate: 14.2, status: "Active" },
-    { id: "SEC-F-8891", sector: "Biohealth Processing (Form D)", volume: 22000000, take_rate: 22.1, status: "Operational" },
-    { id: "SEC-F-3104", sector: "Sovereign Supply Rails (Form D)", volume: 3500000, take_rate: 11.0, status: "Operational" }
-  ]);
+  // STRIPPED HARDCODED DATA: Now strictly relies on the FastAPI backend payload
+  const [registryEntries, setRegistryEntries] = useState<any[]>([]);
+  const [networkStatus, setNetworkStatus] = useState("CONNECTING...");
 
   const echartsRef = useRef<HTMLDivElement>(null);
   const plotlyRef = useRef<HTMLDivElement>(null);
@@ -46,6 +43,7 @@ export default function VentureDilutionLab() {
     setIsMounted(true);
   }, []);
 
+  // Strict API Fetching
   useEffect(() => {
     const fetchRegistryLedger = async () => {
       try {
@@ -53,8 +51,13 @@ export default function VentureDilutionLab() {
         if (!response.ok) throw new Error("Registry pipeline handshake failure");
         const data = await response.json();
         setRegistryEntries(data.map((item: any) => ({ ...item, status: item.take_rate > 15 ? "Active" : "Operational" })));
+        setNetworkStatus("OPTIMAL");
       } catch (err) {
-        // Silent fallback for clean UI
+        setNetworkStatus("OFFLINE (MOCK)");
+        // Fallback only if FastAPI is down
+        setRegistryEntries([
+           { id: "SYS-WARN", sector: "Backend API Disconnected", volume: 0, take_rate: 0, status: "Offline" }
+        ]);
       }
     };
     if (isMounted) fetchRegistryLedger();
@@ -72,7 +75,7 @@ export default function VentureDilutionLab() {
         const data = await response.json();
         setResults(data);
       } catch (err) {
-        // Perfect local replica of Pandas engine for UI stability
+        // Local Javascript Fallback if FastAPI is offline
         const totalInitialShares = calculatorInput.founder_shares + calculatorInput.existing_option_pool_shares;
         const initialPricePerShare = calculatorInput.pre_money_valuation / totalInitialShares;
 
@@ -120,13 +123,12 @@ export default function VentureDilutionLab() {
     if (isMounted) syncCalculationsWithBackend();
   }, [calculatorInput, isMounted]);
 
-  // Robust Script Loader with Observer Polling
+  // Observer Polling for Visualization Libraries
   useEffect(() => {
     if (!isMounted || !results || !results.raw) return;
 
     const renderCharts = () => {
       const win = window as any;
-      // If the libraries aren't loaded yet, wait 100ms and try again
       if (!win.echarts || !win.Plotly || !win.d3) {
         setTimeout(renderCharts, 100);
         return;
@@ -251,7 +253,6 @@ export default function VentureDilutionLab() {
       {/* ─── MAIN STAGE (70%) ─── */}
       <main className="w-[70%] max-w-[70%] h-full flex flex-col overflow-hidden border-r border-[#1F2937]">
         
-        {/* Elite Header */}
         <header className="px-10 py-8 flex justify-between items-end shrink-0 border-b border-[#1F2937] bg-[#030712]/80 backdrop-blur-xl z-10">
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-3">
@@ -267,17 +268,17 @@ export default function VentureDilutionLab() {
           <div className="flex items-center gap-4 bg-[#0B1117] border border-[#1F2937] rounded-full px-5 py-2 shadow-lg">
             <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Network Status</span>
             <div className="h-4 w-[1px] bg-[#1F2937]" />
-            <span className="text-[11px] text-emerald-400 font-bold tracking-widest uppercase">OPTIMAL</span>
+            <span className={`text-[11px] font-bold tracking-widest uppercase ${networkStatus === "OPTIMAL" ? "text-emerald-400" : "text-amber-400"}`}>
+              {networkStatus}
+            </span>
           </div>
         </header>
 
-        {/* Scrollable Content Area */}
         <div className="flex-1 overflow-y-auto custom-scrollbar p-10 flex flex-col gap-8">
           
-          {/* Top Analytics Cards */}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
             
-            {/* Card 1: Core Metrics */}
+            {/* Core Metrics */}
             <div className="bg-[#0B1117]/80 backdrop-blur-md border border-[#1F2937] rounded-2xl p-8 flex flex-col justify-between shadow-2xl relative overflow-hidden group shrink-0">
               <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-[#38BDF8] to-transparent opacity-50" />
               
@@ -300,13 +301,27 @@ export default function VentureDilutionLab() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-4 mt-8 shrink-0">
-                  <div className="flex flex-col gap-1">
-                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">POST-ROUND VALUATION</span>
+                  <div className="flex flex-col gap-1 group relative cursor-help">
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1">
+                      POST-ROUND VALUATION
+                      <svg className="w-3 h-3 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    </span>
                     <span className="text-xl font-medium text-white tracking-tight">${results?.postMoneyValuation || "0.00"}</span>
+                    {/* Tooltip */}
+                    <div className="absolute bottom-full left-0 mb-2 w-48 p-2 bg-[#030712] border border-[#1F2937] text-[10px] text-slate-400 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                      The theoretical total value of the company immediately after the Series A capital is injected.
+                    </div>
                   </div>
-                  <div className="flex flex-col gap-1">
-                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">POOL TOP-UP (UNITS)</span>
+                  <div className="flex flex-col gap-1 group relative cursor-help">
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1">
+                      POOL TOP-UP (UNITS)
+                      <svg className="w-3 h-3 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    </span>
                     <span className="text-xl font-medium text-[#38BDF8] tracking-tight">+{results?.poolTopUpRequired || "0"}</span>
+                    {/* Tooltip */}
+                    <div className="absolute bottom-full left-0 mb-2 w-48 p-2 bg-[#030712] border border-[#1F2937] text-[10px] text-slate-400 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                      New shares created to hit the target Option Pool percentage, expanding dilution across existing stakeholders.
+                    </div>
                   </div>
                 </div>
               </div>
@@ -336,7 +351,7 @@ export default function VentureDilutionLab() {
               </div>
             </div>
 
-            {/* Card 2: Visualizations */}
+            {/* Visualizations */}
             <div className="flex flex-col gap-6 shrink-0">
               <div className="bg-[#0B1117]/80 backdrop-blur-md border border-[#1F2937] rounded-2xl p-6 shadow-2xl flex-1 flex flex-col relative overflow-hidden shrink-0 min-h-[220px]">
                  <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-[#818CF8] to-transparent opacity-50" />
@@ -358,13 +373,13 @@ export default function VentureDilutionLab() {
           </div>
 
           {/* Ledger Table Section */}
-          <div className="bg-[#0B1117]/80 backdrop-blur-md border border-[#1F2937] rounded-2xl p-8 shadow-2xl shrink-0 mt-2">
+          <div className="bg-[#0B1117]/80 backdrop-blur-md border border-[#1F2937] rounded-2xl p-8 shadow-2xl shrink-0 mt-2 relative">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-[11px] font-bold uppercase text-slate-400 tracking-[0.15em]">// SEC EDGAR DISCLOSED INFLOWS</h2>
               <span className="text-[9px] font-bold uppercase tracking-widest text-[#38BDF8] bg-[#38BDF8]/10 px-3 py-1 rounded-full border border-[#38BDF8]/20">REALTIME_STREAM</span>
             </div>
             
-            <div className="flex flex-col gap-3 shrink-0">
+            <div className="flex flex-col gap-3 shrink-0 min-h-[150px]">
               <div className="grid grid-cols-12 px-4 pb-2 text-[10px] text-slate-500 font-bold uppercase tracking-widest border-b border-[#1F2937] mb-2 shrink-0">
                 <div className="col-span-3">Filing ID</div>
                 <div className="col-span-4">Sector Specification</div>
@@ -372,34 +387,41 @@ export default function VentureDilutionLab() {
                 <div className="col-span-3 text-right">Volume / Benchmark</div>
               </div>
 
-              {registryEntries.map((e, idx) => (
-                <div key={idx} className="grid grid-cols-12 items-center px-4 py-3 rounded-lg hover:bg-[#1F2937]/30 transition-colors group cursor-pointer border border-transparent hover:border-[#1F2937] shrink-0">
-                  <div className="col-span-3 flex items-center gap-4 shrink-0">
-                    <div className="w-8 h-8 rounded-lg bg-[#030712] border border-[#1F2937] flex items-center justify-center text-slate-400 font-bold text-xs shadow-inner group-hover:text-[#38BDF8] transition-colors shrink-0">
-                      {e.id.charAt(6)}
-                    </div>
-                    <span className="text-slate-200 font-medium tracking-wide group-hover:text-white transition-colors truncate">{e.id}</span>
-                  </div>
-
-                  <div className="col-span-4 text-slate-400 text-sm font-light truncate pr-4">
-                    {e.sector}
-                  </div>
-
-                  <div className="col-span-2 flex justify-center shrink-0">
-                    <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full border ${e.status === "Active" ? "bg-amber-500/10 border-amber-500/20" : "bg-emerald-500/10 border-emerald-500/20"}`}>
-                      <div className={`w-1.5 h-1.5 rounded-full ${e.status === "Active" ? "bg-amber-400" : "bg-emerald-400"}`} />
-                      <span className={`text-[10px] font-bold uppercase tracking-widest ${e.status === "Active" ? "text-amber-400" : "text-emerald-400"}`}>{e.status}</span>
-                    </div>
-                  </div>
-
-                  <div className="col-span-3 flex flex-col items-end gap-1.5 shrink-0">
-                    <span className="text-slate-200 font-medium tracking-tight truncate w-full text-right">${e.volume.toLocaleString()}</span>
-                    <div className="w-24 max-w-full bg-[#030712] h-1.5 rounded-full overflow-hidden shadow-inner">
-                      <div className="bg-[#38BDF8] h-full rounded-full" style={{ width: `${e.take_rate * 3}%` }} />
-                    </div>
-                  </div>
+              {registryEntries.length === 0 ? (
+                <div className="absolute inset-0 flex flex-col items-center justify-center pt-10">
+                  <div className="w-5 h-5 border-2 border-[#38BDF8] border-t-transparent rounded-full animate-spin mb-3"></div>
+                  <span className="text-xs text-slate-500 font-medium tracking-widest uppercase animate-pulse">Awaiting Backend Telemetry...</span>
                 </div>
-              ))}
+              ) : (
+                registryEntries.map((e, idx) => (
+                  <div key={idx} className="grid grid-cols-12 items-center px-4 py-3 rounded-lg hover:bg-[#1F2937]/30 transition-colors group cursor-pointer border border-transparent hover:border-[#1F2937] shrink-0">
+                    <div className="col-span-3 flex items-center gap-4 shrink-0">
+                      <div className="w-8 h-8 rounded-lg bg-[#030712] border border-[#1F2937] flex items-center justify-center text-slate-400 font-bold text-xs shadow-inner group-hover:text-[#38BDF8] transition-colors shrink-0">
+                        {e.id.charAt(6) || "X"}
+                      </div>
+                      <span className="text-slate-200 font-medium tracking-wide group-hover:text-white transition-colors truncate">{e.id}</span>
+                    </div>
+
+                    <div className="col-span-4 text-slate-400 text-sm font-light truncate pr-4">
+                      {e.sector}
+                    </div>
+
+                    <div className="col-span-2 flex justify-center shrink-0">
+                      <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full border ${e.status === "Active" ? "bg-amber-500/10 border-amber-500/20" : e.status === "Offline" ? "bg-red-500/10 border-red-500/20" : "bg-emerald-500/10 border-emerald-500/20"}`}>
+                        <div className={`w-1.5 h-1.5 rounded-full ${e.status === "Active" ? "bg-amber-400" : e.status === "Offline" ? "bg-red-500" : "bg-emerald-400"}`} />
+                        <span className={`text-[10px] font-bold uppercase tracking-widest ${e.status === "Active" ? "text-amber-400" : e.status === "Offline" ? "text-red-500" : "text-emerald-400"}`}>{e.status}</span>
+                      </div>
+                    </div>
+
+                    <div className="col-span-3 flex flex-col items-end gap-1.5 shrink-0">
+                      <span className="text-slate-200 font-medium tracking-tight truncate w-full text-right">${e.volume.toLocaleString()}</span>
+                      <div className="w-24 max-w-full bg-[#030712] h-1.5 rounded-full overflow-hidden shadow-inner">
+                        <div className="bg-[#38BDF8] h-full rounded-full" style={{ width: `${e.take_rate * 3}%` }} />
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
@@ -413,34 +435,46 @@ export default function VentureDilutionLab() {
         <div className="p-8 border-b border-[#1F2937] bg-[#080C13]/90 backdrop-blur-md sticky top-0 z-30 shrink-0">
           <span className="text-[10px] font-bold uppercase text-[#38BDF8] tracking-[0.15em] mb-2 block">System Protocol Engine</span>
           <h2 className="text-2xl font-light text-white tracking-tight leading-tight">Capital Formation Simulator</h2>
-          
-          <div className="mt-6 bg-[#030712] border border-[#1F2937] rounded-xl p-5 relative overflow-hidden shrink-0">
-            <div className="absolute left-0 top-0 w-[2px] h-full bg-[#38BDF8]" />
-            <span className="text-[10px] font-bold uppercase text-slate-500 tracking-[0.15em] block mb-1">AGGREGATED VC INFLOWS</span>
-            <span className="text-2xl font-medium text-[#38BDF8] tracking-tight block">$42,750,000,000</span>
-            <span className="text-[11px] font-medium text-emerald-400 tracking-wide mt-1 block flex items-center gap-1.5">
-              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
-              +1.8% QoQ Velocity
-            </span>
-          </div>
         </div>
 
         {/* Scrollable Controls */}
         <div className="flex-1 overflow-y-auto custom-scrollbar p-8 flex flex-col gap-10">
           
-          <div className="flex flex-col gap-2 shrink-0">
-            <span className="text-[10px] font-bold uppercase text-slate-500 tracking-[0.15em]">// WHY THIS MATTERS</span>
-            <p className="text-sm text-slate-400 font-light leading-relaxed">
-              Dilution modeling provides critical mathematical clarity for capital allocators and founders mapping pricing expansions. This interface acts as an isolated sandbox for calculation modeling.
-            </p>
+          <div className="flex flex-col gap-6">
+            {/* Section B: Why This Matters */}
+            <div className="flex flex-col gap-2 shrink-0">
+              <span className="text-[10px] font-bold uppercase text-[#38BDF8] tracking-[0.15em]">// WHY THIS MATTERS</span>
+              <p className="text-sm text-slate-400 font-light leading-relaxed bg-[#030712] p-4 rounded-xl border border-[#1F2937] shadow-inner">
+                Dilution modeling provides critical mathematical clarity for capital allocators and founders mapping pricing expansions. This interface acts as an isolated sandbox for calculation modeling without assuming legal outcomes.
+              </p>
+            </div>
+
+            {/* Section C: Who Controls the Rail */}
+            <div className="flex flex-col gap-2 shrink-0">
+              <span className="text-[10px] font-bold uppercase text-[#818CF8] tracking-[0.15em]">// WHO CONTROLS THE RAIL</span>
+              <div className="bg-gradient-to-br from-[#1F2937]/30 to-[#030712] p-4 rounded-xl border border-[#1F2937] relative overflow-hidden group">
+                <div className="absolute -right-4 -top-4 w-16 h-16 bg-[#818CF8]/10 rounded-full blur-xl group-hover:bg-[#818CF8]/20 transition-colors" />
+                <h3 className="text-sm font-medium text-slate-200 mb-1">State & Federal Securities Frameworks</h3>
+                <p className="text-xs text-slate-400 font-light leading-relaxed">
+                  Equity pricing parameters are ultimately governed by state incorporation laws (e.g., Delaware Chancery) and federal exemption matrices filed under SEC Regulation D.
+                </p>
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-col gap-6 shrink-0">
             <span className="text-[10px] font-bold uppercase text-[#38BDF8] tracking-[0.15em] border-b border-[#1F2937] pb-3 shrink-0">// INPUT FILTER LAYER</span>
             
             <div className="flex flex-col gap-5 shrink-0">
+              {/* Tooltip Wrapper */}
               <div className="flex flex-col gap-2 relative group shrink-0">
-                <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Series A Investment ($)</label>
+                <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex justify-between items-center cursor-help">
+                  Series A Investment ($)
+                  <svg className="w-3.5 h-3.5 text-slate-600 hover:text-[#38BDF8] transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                </label>
+                <div className="absolute right-0 bottom-full mb-2 w-56 p-3 bg-[#030712] border border-[#1F2937] text-[10px] text-slate-300 rounded-lg opacity-0 group-hover:opacity-100 transition-all pointer-events-none z-50 shadow-2xl translate-y-2 group-hover:translate-y-0">
+                  Total new capital being injected into the company by the lead and syndicate investors during this priced round.
+                </div>
                 <div className="relative shrink-0">
                   <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 font-medium">$</span>
                   <input type="number" value={calculatorInput.new_investment_amount} onChange={(e) => setCalculatorInput({...calculatorInput, new_investment_amount: parseFloat(e.target.value) || 0})} 
@@ -448,8 +482,15 @@ export default function VentureDilutionLab() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2 shrink-0">
-                <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Pre-Money Valuation ($)</label>
+              {/* Tooltip Wrapper */}
+              <div className="flex flex-col gap-2 relative group shrink-0">
+                <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex justify-between items-center cursor-help">
+                  Pre-Money Valuation ($)
+                  <svg className="w-3.5 h-3.5 text-slate-600 hover:text-[#38BDF8] transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                </label>
+                <div className="absolute right-0 bottom-full mb-2 w-56 p-3 bg-[#030712] border border-[#1F2937] text-[10px] text-slate-300 rounded-lg opacity-0 group-hover:opacity-100 transition-all pointer-events-none z-50 shadow-2xl translate-y-2 group-hover:translate-y-0">
+                  Agreed value of the company *before* the new capital and conversion of SAFE notes are applied. Dictates the per-share price.
+                </div>
                 <div className="relative shrink-0">
                   <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 font-medium">$</span>
                   <input type="number" value={calculatorInput.pre_money_valuation} onChange={(e) => setCalculatorInput({...calculatorInput, pre_money_valuation: parseFloat(e.target.value) || 0})} 
@@ -458,20 +499,33 @@ export default function VentureDilutionLab() {
               </div>
 
               <div className="grid grid-cols-2 gap-4 shrink-0">
-                <div className="flex flex-col gap-2 shrink-0">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest truncate">SAFE Raised</label>
+                {/* Tooltip Wrapper */}
+                <div className="flex flex-col gap-2 relative group shrink-0">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest truncate cursor-help">SAFE Raised</label>
+                  <div className="absolute left-0 bottom-full mb-2 w-48 p-2 bg-[#030712] border border-[#1F2937] text-[10px] text-slate-300 rounded-lg opacity-0 group-hover:opacity-100 transition-all pointer-events-none z-50 shadow-2xl">
+                    Total unpriced capital raised prior to this round.
+                  </div>
                   <input type="number" value={calculatorInput.safe_raised} onChange={(e) => setCalculatorInput({...calculatorInput, safe_raised: parseFloat(e.target.value) || 0})} 
                     className="w-full bg-[#030712] border border-[#1F2937] text-white text-sm font-medium rounded-xl px-4 py-3.5 focus:outline-none focus:border-[#38BDF8] focus:ring-1 focus:ring-[#38BDF8]/30 transition-all shadow-inner" />
                 </div>
-                <div className="flex flex-col gap-2 shrink-0">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest truncate">Valuation Cap</label>
+                
+                {/* Tooltip Wrapper */}
+                <div className="flex flex-col gap-2 relative group shrink-0">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest truncate cursor-help">Valuation Cap</label>
+                  <div className="absolute right-0 bottom-full mb-2 w-48 p-2 bg-[#030712] border border-[#1F2937] text-[10px] text-slate-300 rounded-lg opacity-0 group-hover:opacity-100 transition-all pointer-events-none z-50 shadow-2xl">
+                    Maximum valuation at which early SAFE investors will convert.
+                  </div>
                   <input type="number" value={calculatorInput.safe_valuation_cap} onChange={(e) => setCalculatorInput({...calculatorInput, safe_valuation_cap: parseFloat(e.target.value) || 0})} 
                     className="w-full bg-[#030712] border border-[#1F2937] text-white text-sm font-medium rounded-xl px-4 py-3.5 focus:outline-none focus:border-[#38BDF8] focus:ring-1 focus:ring-[#38BDF8]/30 transition-all shadow-inner" />
                 </div>
               </div>
 
-              <div className="flex flex-col gap-4 bg-[#030712] border border-[#1F2937] rounded-xl p-5 mt-2 shrink-0">
-                <div className="flex justify-between items-center shrink-0">
+              {/* Tooltip Wrapper */}
+              <div className="flex flex-col gap-4 bg-[#030712] border border-[#1F2937] rounded-xl p-5 mt-2 relative group shrink-0">
+                <div className="absolute right-0 bottom-full mb-2 w-56 p-3 bg-[#030712] border border-[#1F2937] text-[10px] text-slate-300 rounded-lg opacity-0 group-hover:opacity-100 transition-all pointer-events-none z-50 shadow-2xl translate-y-2 group-hover:translate-y-0">
+                  The % of the fully-diluted post-round cap table reserved for future employee grants. Usually 10-20%.
+                </div>
+                <div className="flex justify-between items-center shrink-0 cursor-help">
                   <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Option Pool Reserve</span>
                   <div className="bg-[#38BDF8]/10 text-[#38BDF8] px-3 py-1 rounded-md text-xs font-bold border border-[#38BDF8]/20">{calculatorInput.post_round_option_pool_pct}%</div>
                 </div>
@@ -483,7 +537,7 @@ export default function VentureDilutionLab() {
 
         </div>
 
-        {/* Sticky Footer Actions */}
+        {/* Section E: Exporters */}
         <div className="p-8 border-t border-[#1F2937] bg-[#080C13] flex flex-col gap-3 shrink-0">
           <button onClick={() => {}} className="w-full bg-[#38BDF8]/10 hover:bg-[#38BDF8]/20 text-[#38BDF8] border border-[#38BDF8]/30 text-[11px] font-bold tracking-[0.15em] uppercase py-4 rounded-xl transition-all active:scale-[0.98]">
             Download Manifest (.CSV)
