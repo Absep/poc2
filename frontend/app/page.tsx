@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import "./globals.css";
+import { CapitalStackRibbon, DistributionBarChart, StructuralRadarChart } from "../components/Visualizations";
 
 export default function VentureDilutionLab() {
   const [isMounted, setIsMounted] = useState(false);
@@ -31,13 +32,8 @@ export default function VentureDilutionLab() {
     raw: { founderPct: 0, safePct: 0, investorPct: 0, poolPct: 0, founderShares: 0, safeSharesIssued: 0, newInvestorShares: 0, finalOptionPoolTotal: 0 }
   });
   
-  // STRIPPED HARDCODED DATA: Now strictly relies on the FastAPI backend payload
   const [registryEntries, setRegistryEntries] = useState<any[]>([]);
   const [networkStatus, setNetworkStatus] = useState("CONNECTING...");
-
-  const echartsRef = useRef<HTMLDivElement>(null);
-  const plotlyRef = useRef<HTMLDivElement>(null);
-  const d3Ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setIsMounted(true);
@@ -54,7 +50,6 @@ export default function VentureDilutionLab() {
         setNetworkStatus("OPTIMAL");
       } catch (err) {
         setNetworkStatus("OFFLINE (MOCK)");
-        // Fallback only if FastAPI is down
         setRegistryEntries([
            { id: "SYS-WARN", sector: "Backend API Disconnected", volume: 0, take_rate: 0, status: "Offline" }
         ]);
@@ -122,128 +117,6 @@ export default function VentureDilutionLab() {
 
     if (isMounted) syncCalculationsWithBackend();
   }, [calculatorInput, isMounted]);
-
-  // Observer Polling for Visualization Libraries
-  useEffect(() => {
-    if (!isMounted || !results || !results.raw) return;
-
-    const renderCharts = () => {
-      const win = window as any;
-      if (!win.echarts || !win.Plotly || !win.d3) {
-        setTimeout(renderCharts, 100);
-        return;
-      }
-      executeVisualizations(win);
-    };
-
-    const scriptSources = [
-      "https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js",
-      "https://cdn.plot.ly/plotly-2.27.0.min.js",
-      "https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"
-    ];
-
-    let scriptsInjected = false;
-    scriptSources.forEach((src) => {
-      if (!document.querySelector(`script[src="${src}"]`)) {
-        const tag = document.createElement("script");
-        tag.src = src;
-        tag.async = true;
-        document.body.appendChild(tag);
-        scriptsInjected = true;
-      }
-    });
-
-    renderCharts();
-  }, [isMounted, results]);
-
-  const executeVisualizations = (win: any) => {
-    if (win.echarts && echartsRef.current) {
-      try {
-        const chart = win.echarts.getInstanceByDom(echartsRef.current) || win.echarts.init(echartsRef.current);
-        chart.setOption({
-          backgroundColor: "transparent",
-          radar: {
-            indicator: [
-              { name: "FOUNDERS", max: 100 },
-              { name: "SAFE NOTES", max: 100 },
-              { name: "SERIES A", max: 100 },
-              { name: "OPTION POOL", max: 100 }
-            ],
-            splitLine: { lineStyle: { color: "#1F2937", width: 1 } },
-            splitArea: { show: false },
-            axisLine: { lineStyle: { color: "#1F2937" } },
-            name: { textStyle: { color: "#64748B", fontSize: 10, fontWeight: 600, fontFamily: "inherit", letterSpacing: 1.5 } }
-          },
-          series: [{
-            type: "radar",
-            data: [{
-              value: [results.raw.founderPct || 0, results.raw.safePct || 0, results.raw.investorPct || 0, results.raw.poolPct || 0],
-              itemStyle: { color: "#38BDF8" },
-              lineStyle: { width: 2, color: "#38BDF8" },
-              areaStyle: { color: "rgba(56, 189, 248, 0.15)" }
-            }],
-          }]
-        }, true);
-      } catch (err) {}
-    }
-
-    if (win.Plotly && plotlyRef.current) {
-      try {
-        win.Plotly.newPlot(plotlyRef.current, [{
-          x: ["Founders", "SAFE Notes", "Series A", "Option Pool"],
-          y: [results.raw.founderShares || 0, results.raw.safeSharesIssued || 0, results.raw.newInvestorShares || 0, results.raw.finalOptionPoolTotal || 0],
-          type: "bar",
-          marker: { 
-            color: ["#38BDF8", "#818CF8", "rgba(56, 189, 248, 0.3)", "#1F2937"],
-            line: { color: "transparent", width: 0 },
-            cornerRadius: 4
-          }
-        }], {
-          paper_bgcolor: "rgba(0,0,0,0)",
-          plot_bgcolor: "rgba(0,0,0,0)",
-          font: { color: "#64748B", size: 10, family: "inherit" },
-          margin: { t: 10, b: 25, l: 45, r: 10 },
-          height: 140,
-          xaxis: { gridcolor: "transparent", zeroline: false, tickfont: { weight: 600 } },
-          yaxis: { gridcolor: "#1F2937", zeroline: false, gridwidth: 1, dtick: 5000000 }
-        }, { displayModeBar: false });
-      } catch (err) {}
-    }
-
-    if (win.d3 && d3Ref.current) {
-      try {
-        d3Ref.current.innerHTML = "";
-        const width = d3Ref.current.clientWidth || 300;
-        const svg = win.d3.select(d3Ref.current)
-          .append("svg")
-          .attr("width", width)
-          .attr("height", 8)
-          .style("border-radius", "4px")
-          .style("overflow", "hidden");
-        
-        const parts = [
-          { percentage: results.raw.founderPct || 0, color: "#38BDF8" },
-          { percentage: results.raw.safePct || 0, color: "#818CF8" },
-          { percentage: results.raw.investorPct || 0, color: "rgba(56, 189, 248, 0.4)" },
-          { percentage: results.raw.poolPct || 0, color: "#1F2937" }
-        ];
-        
-        let accumX = 0;
-        parts.forEach((p) => {
-          const pW = (p.percentage / 100) * width;
-          if (pW > 0) {
-            svg.append("rect")
-              .attr("x", accumX)
-              .attr("y", 0)
-              .attr("width", pW)
-              .attr("height", 8)
-              .attr("fill", p.color);
-            accumX += pW;
-          }
-        });
-      } catch (err) {}
-    }
-  };
 
   if (!isMounted) return null;
 
@@ -328,7 +201,7 @@ export default function VentureDilutionLab() {
 
               <div className="mt-8 pt-6 border-t border-[#1F2937]/50 shrink-0">
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.15em] block mb-4">CAPITAL STACK DISTRIBUTION</span>
-                <div ref={d3Ref} className="w-full mb-5" />
+                <CapitalStackRibbon results={results} />
                 
                 <div className="grid grid-cols-2 gap-y-3 gap-x-6 shrink-0">
                   <div className="flex justify-between items-center text-[11px] font-medium tracking-wide">
@@ -358,7 +231,9 @@ export default function VentureDilutionLab() {
                 <div className="flex justify-between items-center mb-2">
                   <h2 className="text-[10px] font-bold uppercase text-slate-400 tracking-[0.15em]">// DILUTION DELTA</h2>
                 </div>
-                <div ref={plotlyRef} className="w-full flex-1 min-h-[140px]" />
+                <div className="w-full flex-1 min-h-[140px] relative">
+                  <DistributionBarChart results={results} />
+                </div>
               </div>
 
               <div className="bg-[#0B1117]/80 backdrop-blur-md border border-[#1F2937] rounded-2xl p-6 shadow-2xl flex-1 flex flex-col relative overflow-hidden shrink-0 min-h-[220px]">
@@ -366,7 +241,9 @@ export default function VentureDilutionLab() {
                 <div className="flex justify-between items-center mb-2 pl-2">
                   <h2 className="text-[10px] font-bold uppercase text-slate-400 tracking-[0.15em]">// STRUCTURAL PROJECTIONS</h2>
                 </div>
-                <div ref={echartsRef} className="w-full flex-1 min-h-[180px]" />
+                <div className="w-full flex-1 min-h-[180px] relative">
+                  <StructuralRadarChart results={results} />
+                </div>
               </div>
             </div>
 
